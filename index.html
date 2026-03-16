@@ -42,16 +42,9 @@
     </div>
 
 <script>
-// --- AD INTEGRATION LOGIC (Placeholders) ---
-function showInterstitialAd() {
-    console.log("Full-screen Interstitial Ad Triggered");
-}
-
-function handleAdRevive() {
-    console.log("Rewarded Video Ad Started");
-    alert("Ad Finished! You are Revived.");
-    useRevive();
-}
+// --- AD INTEGRATION LOGIC ---
+function showInterstitialAd() { console.log("Interstitial Ad Triggered"); }
+function handleAdRevive() { alert("Ad Finished! You are Revived."); useRevive(); }
 
 // --- GAME LOGIC ---
 const canvas = document.getElementById('game');
@@ -93,24 +86,19 @@ function useRevive() {
 
 function triggerGameOver() {
     gameActive = false;
-    
     if (score > highScore) {
         highScore = score;
         localStorage.setItem('dinoHighScore', highScore);
         hiScoreEl.innerText = Math.floor(highScore);
     }
-    
     showInterstitialAd();
-
     menu.style.display = "flex";
     document.getElementById('menu-title').innerText = "CRASHED!";
     hiDisplayMenu.innerText = "BEST: " + Math.floor(highScore);
     mainBtn.innerText = "TRY AGAIN";
-    
     reviveBtn.style.display = hasUsedRevive ? "none" : "block";
 }
 
-// JUMP CONTROLS
 const jump = () => { if (gameActive && dino.grounded) { dino.dy = -dino.jumpForce; dino.grounded = false; } };
 window.addEventListener('touchstart', (e) => jump(), { passive: true });
 window.addEventListener('mousedown', (e) => { if (gameActive && e.target.tagName !== 'BUTTON') jump(); });
@@ -150,21 +138,34 @@ function update() {
 
     obstacles.forEach((ob, i) => {
         ob.x -= gameSpeed;
-        if (ob.type === "dragon" && !ob.fired && ob.x < 400) {
-            projectiles.push({ x: ob.x, y: ob.y + 15, r: 8, vx: gameSpeed + 4 });
+        
+        // Dragon targeting logic
+        if (ob.type === "dragon" && !ob.fired && ob.x < 420) {
+            // Hamne player (green cube) ki direction calculate ki
+            const angle = Math.atan2((dino.y + 17) - (ob.y + 15), (dino.x + 17) - ob.x);
+            const pSpeed = gameSpeed + 3; // Dragon fire speed
+            projectiles.push({ 
+                x: ob.x, 
+                y: ob.y + 15, 
+                r: 8, 
+                vx: Math.cos(angle) * pSpeed, 
+                vy: Math.sin(angle) * pSpeed 
+            });
             ob.fired = true;
             warnEl.style.display = "block";
-            setTimeout(() => { warnEl.style.display = "none"; }, 1000);
+            setTimeout(() => { warnEl.style.display = "none"; }, 800);
         }
+        
         if (dino.x < ob.x + ob.w && dino.x + dino.w > ob.x && dino.y < ob.y + ob.h && dino.y + dino.h > ob.y) triggerGameOver();
         if (ob.x + ob.w < 0) obstacles.splice(i, 1);
     });
 
     projectiles.forEach((p, j) => {
-        p.x -= p.vx;
+        p.x += p.vx; 
+        p.y += p.vy; // Ab fireball upar-neeche bhi move karegi
         let dx = (dino.x + 17) - p.x, dy = (dino.y + 17) - p.y;
         if (Math.sqrt(dx*dx + dy*dy) < p.r + 15) triggerGameOver();
-        if (p.x + p.r < 0) projectiles.splice(j, 1);
+        if (p.x + p.r < 0 || p.y > 300) projectiles.splice(j, 1);
     });
 }
 
@@ -172,14 +173,19 @@ function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#ef4444'; ctx.fillRect(0, 290, canvas.width, 10);
     ctx.fillStyle = '#4ade80'; ctx.fillRect(dino.x, dino.y, dino.w, dino.h);
+    
     obstacles.forEach(ob => {
         ctx.fillStyle = ob.color; ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
         ctx.fillStyle = "white"; ctx.font = "14px Arial";
         if(ob.type === "plane") ctx.fillText("✈️", ob.x+8, ob.y+20);
         if(ob.type === "dragon") ctx.fillText("🐲", ob.x+8, ob.y+25);
     });
+    
     projectiles.forEach(p => {
-        ctx.fillStyle = "#fbbf24"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#fbbf24"; 
+        ctx.beginPath(); 
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); 
+        ctx.fill();
     });
 }
 

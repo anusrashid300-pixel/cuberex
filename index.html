@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cuberex</title>
+    <style>
+        body { margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #1a0b0b; font-family: 'Segoe UI', sans-serif; overflow: hidden; touch-action: none; }
+        #game-container { position: relative; width: 95%; max-width: 500px; border: 4px solid #ef4444; border-radius: 15px; overflow: hidden; box-shadow: 0 0 40px rgba(239, 68, 68, 0.4); }
+        canvas { background: linear-gradient(to bottom, #2d1b1b, #1a0b0b); display: block; width: 100%; height: auto; }
+        .hud { position: absolute; top: 0; width: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: space-around; padding: 8px 0; color: #fff; font-size: 11px; font-weight: bold; border-bottom: 2px solid #ef4444; pointer-events: none; }
+        .warning { position: absolute; top: 60px; width: 100%; text-align: center; color: #ffeb3b; font-size: 18px; font-weight: bold; display: none; z-index: 5; pointer-events: none; }
+        
+        #menu { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; z-index: 20; }
+        .btn { padding: 15px 30px; margin: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 18px; width: 220px; transition: 0.2s; }
+        .btn-revive { background: #4ade80; color: #000; display: none; }
+        .btn-restart { background: #ef4444; color: #fff; }
+        .hi-score-text { color: #fbbf24; margin-top: 10px; font-size: 14px; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="hud">
+            <div>LVL: <span id="lvl">1</span></div>
+            <div id="mode" style="color:#fbbf24">EASY</div>
+            <div>SC: <span id="sc">0</span></div>
+            <div style="color: #4ade80">HI: <span id="hi">0</span></div>
+        </div>
+        <div id="warn" class="warning">🔥 DRAGON FIRE! 🔥</div>
+        
+        <div id="menu">
+            <h1 id="menu-title">CUBEREX ADVENTURE</h1>
+            <div id="hi-display" class="hi-score-text">BEST: 0</div>
+            
+            <button id="revive-btn" class="btn btn-revive" onclick="handleAdRevive()">🎬 WATCH AD TO REVIVE</button>
+            
+            <button id="main-btn" class="btn btn-restart" onclick="startGame(event)">START GAME</button>
+            <p style="font-size: 10px; color: #888; margin-top: 15px;">SPACE / TAP to Jump</p>
+        </div>
+
+        <canvas id="game"></canvas>
+    </div>
+
+<script>
+// --- AD INTEGRATION LOGIC (Placeholders) ---
+function showInterstitialAd() {
+    console.log("Full-screen Interstitial Ad Triggered");
+}
+
+function handleAdRevive() {
+    console.log("Rewarded Video Ad Started");
+    alert("Ad Finished! You are Revived.");
+    useRevive();
+}
+
+// --- GAME LOGIC ---
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const warnEl = document.getElementById('warn');
+const menu = document.getElementById('menu');
+const reviveBtn = document.getElementById('revive-btn');
+const mainBtn = document.getElementById('main-btn');
+const hiScoreEl = document.getElementById('hi');
+const hiDisplayMenu = document.getElementById('hi-display');
+
+canvas.width = 500; canvas.height = 300;
+
+let score, level, gameActive = false, frameCount;
+let obstacles = [], projectiles = [];
+let gameSpeed, spawnRate, hasUsedRevive = false;
+let highScore = localStorage.getItem('dinoHighScore') || 0;
+
+hiScoreEl.innerText = Math.floor(highScore);
+hiDisplayMenu.innerText = "BEST: " + Math.floor(highScore);
+
+const dino = { x: 50, y: 250, w: 35, h: 35, dy: 0, jumpForce: 13, gravity: 0.7, grounded: false };
+
+function startGame(e) {
+    if(e) e.stopPropagation();
+    score = 0; level = 1; obstacles = []; projectiles = [];
+    gameSpeed = 5; spawnRate = 90; frameCount = 0;
+    gameActive = true; hasUsedRevive = false;
+    dino.y = 250; dino.dy = 0;
+    menu.style.display = "none";
+}
+
+function useRevive() {
+    hasUsedRevive = true;
+    gameActive = true;
+    obstacles = []; projectiles = [];
+    menu.style.display = "none";
+}
+
+function triggerGameOver() {
+    gameActive = false;
+    
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('dinoHighScore', highScore);
+        hiScoreEl.innerText = Math.floor(highScore);
+    }
+    
+    showInterstitialAd();
+
+    menu.style.display = "flex";
+    document.getElementById('menu-title').innerText = "CRASHED!";
+    hiDisplayMenu.innerText = "BEST: " + Math.floor(highScore);
+    mainBtn.innerText = "TRY AGAIN";
+    
+    reviveBtn.style.display = hasUsedRevive ? "none" : "block";
+}
+
+// JUMP CONTROLS
+const jump = () => { if (gameActive && dino.grounded) { dino.dy = -dino.jumpForce; dino.grounded = false; } };
+window.addEventListener('touchstart', (e) => jump(), { passive: true });
+window.addEventListener('mousedown', (e) => { if (gameActive && e.target.tagName !== 'BUTTON') jump(); });
+window.addEventListener('keydown', (e) => { if(e.code === "Space" || e.code === "ArrowUp") { jump(); if(gameActive) e.preventDefault(); } });
+
+function spawnEnemy() {
+    let type = "ground";
+    if (level > 15 && level <= 35) { if (Math.random() > 0.5) type = "plane"; }
+    else if (level > 35) {
+        let rand = Math.random();
+        if (rand > 0.6) type = "dragon";
+        else if (rand > 0.3) type = "plane";
+    }
+    let enemy = { x: canvas.width, w: 35, h: 25, type: type, fired: false };
+    if (type === "ground") { enemy.y = 265; enemy.h = 35; enemy.color = "#ef4444"; }
+    else if (type === "plane") { enemy.y = 180; enemy.color = "#f8fafc"; enemy.w = 40; }
+    else if (type === "dragon") { enemy.y = 120; enemy.color = "#a855f7"; enemy.w = 50; enemy.h = 35; }
+    obstacles.push(enemy);
+}
+
+function update() {
+    if (!gameActive) return;
+    frameCount++;
+    score += 0.1;
+    level = Math.floor(score / 50) + 1;
+    gameSpeed = level <= 15 ? 5 : level <= 35 ? 7 : level <= 60 ? 9 : 12;
+    spawnRate = level <= 15 ? 95 : level <= 35 ? 80 : level <= 60 ? 65 : 45;
+
+    document.getElementById('lvl').innerText = level;
+    document.getElementById('sc').innerText = Math.floor(score);
+    document.getElementById('mode').innerText = level <= 15 ? "EASY" : level <= 35 ? "MEDIUM ✈️" : level <= 60 ? "HARD 🐲" : "EXPERT 🔥";
+
+    if (!dino.grounded) { dino.dy += dino.gravity; dino.y += dino.dy; }
+    if (dino.y + dino.h > 290) { dino.y = 290 - dino.h; dino.dy = 0; dino.grounded = true; }
+
+    if (frameCount % spawnRate === 0) spawnEnemy();
+
+    obstacles.forEach((ob, i) => {
+        ob.x -= gameSpeed;
+        if (ob.type === "dragon" && !ob.fired && ob.x < 400) {
+            projectiles.push({ x: ob.x, y: ob.y + 15, r: 8, vx: gameSpeed + 4 });
+            ob.fired = true;
+            warnEl.style.display = "block";
+            setTimeout(() => { warnEl.style.display = "none"; }, 1000);
+        }
+        if (dino.x < ob.x + ob.w && dino.x + dino.w > ob.x && dino.y < ob.y + ob.h && dino.y + dino.h > ob.y) triggerGameOver();
+        if (ob.x + ob.w < 0) obstacles.splice(i, 1);
+    });
+
+    projectiles.forEach((p, j) => {
+        p.x -= p.vx;
+        let dx = (dino.x + 17) - p.x, dy = (dino.y + 17) - p.y;
+        if (Math.sqrt(dx*dx + dy*dy) < p.r + 15) triggerGameOver();
+        if (p.x + p.r < 0) projectiles.splice(j, 1);
+    });
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(0, 290, canvas.width, 10);
+    ctx.fillStyle = '#4ade80'; ctx.fillRect(dino.x, dino.y, dino.w, dino.h);
+    obstacles.forEach(ob => {
+        ctx.fillStyle = ob.color; ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+        ctx.fillStyle = "white"; ctx.font = "14px Arial";
+        if(ob.type === "plane") ctx.fillText("✈️", ob.x+8, ob.y+20);
+        if(ob.type === "dragon") ctx.fillText("🐲", ob.x+8, ob.y+25);
+    });
+    projectiles.forEach(p => {
+        ctx.fillStyle = "#fbbf24"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    });
+}
+
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+loop();
+</script>
+</body>
+</html>
